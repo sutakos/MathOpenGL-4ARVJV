@@ -138,8 +138,33 @@ void key_callback(GLFWwindow* window, int key, int scancode, int action, int mod
 
         if (key == GLFW_KEY_B && action == GLFW_PRESS)
         {
-            // TODO (Point 2) : Générer > 50 points et comparer les temps de calcul
-            // entre bezierPascal() et deCasteljau() avec <chrono>.
+            courbe.points.clear();
+            for (int i = 0; i < 65; ++i)
+            {
+                double xpos, ypos;
+                xpos = std::rand() % (width * 2) - width / 2;
+                ypos = std::rand() % (height * 2) - height / 2;
+                
+                courbe.points.push_back({ xpos, ypos });
+            }
+            
+            auto t1 = std::chrono::high_resolution_clock::now();
+            for (int i = 0; i < (int)courbe.k; ++i)
+            {
+                double t = (double)i / courbe.k;
+                courbe.deCasteljau(t);
+            }
+            auto DureeCasteljau = std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::high_resolution_clock::now() - t1).count();
+            
+            auto t2 = std::chrono::high_resolution_clock::now();
+            for (int i = 0; i < (int)courbe.k; ++i)
+            {
+                double t = (double)i / courbe.k;
+                courbe.bezierPascal(t);
+            }
+            auto DureePascal = std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::high_resolution_clock::now() - t2).count();
+            
+            std::cout << "Casteljau : " << DureeCasteljau << ", Pascal : " << DureePascal << std::endl;
         }
     }
 }
