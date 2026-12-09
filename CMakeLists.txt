@@ -9,7 +9,10 @@ find_package(GLEW REQUIRED)
 find_package(OpenGL REQUIRED)
 
 # Ton fichier exécutable
-add_executable(BezierProject src/main.cpp)
+add_executable(BezierProject 
+        src/main.cpp
+        src/curves/Bezier.cpp
+        src/curves/Bezier.h)
 
 # Lie les bibliothèques à ton exécutable
 target_link_libraries(BezierProject PRIVATE glfw GLEW::GLEW OpenGL::GL)
