@@ -21,3 +21,18 @@ public:
     std::vector<double> lignePascal(int n) const;
     Point bezierPascal(double t) const;
 };
+
+struct Noeud
+{
+	Bezier curve;
+	Noeud* next  = nullptr;
+	Noeud* previous = nullptr;
+};
+
+extern Noeud* courbeActive;
+extern Noeud* tete;
+
+void AddCurves(Bezier Curves);
+void DelCurves(Noeud* Curves);
+void NextCurve();
+void PrevCurve();

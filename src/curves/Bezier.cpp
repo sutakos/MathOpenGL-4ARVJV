@@ -1,5 +1,4 @@
 ﻿#include "Bezier.h"
-
 #include <cmath>
 
 double Bezier::getDistance(Point a, Point b)
@@ -58,4 +57,63 @@ Point Bezier::bezierPascal(double t) const
 	}
 
     return { x, y };
+}
+
+void AddCurves(Bezier Curves)
+{
+	Noeud* NewNode = new Noeud;
+	NewNode->curve = Curves;
+	if(courbeActive)
+	{
+		NewNode->previous = courbeActive;
+		courbeActive->next = NewNode;
+	}
+	
+	if (tete == nullptr)
+	{
+		tete = NewNode;
+	}
+	courbeActive = &NewNode;
+}
+void DelCurves()
+{
+	if (!courbeActive) return;
+	
+	Noeud* Curves = courbeActive;
+	if (Curves->next != nullptr)
+	{
+		Curves->next->previous = Curves->previous;
+		NextCurve();
+	}else
+	{
+		PrevCurve();
+		if (Curves->previous == nullptr) courbeActive = nullptr;
+	}
+	
+	if (Curves->previous != nullptr)
+	{
+		Curves->previous->next = Curves->next;
+	}
+	else
+	{
+		tete = Curves->next;
+	}
+	
+	delete Curves;
+}
+void NextCurve()
+{
+	if (!courbeActive) return;
+	if (courbeActive->next != nullptr)
+	{
+		courbeActive = courbeActive->next;
+	}
+}
+void PrevCurve()
+{
+	if (!courbeActive) return;
+	if (courbeActive->previous != nullptr)
+	{
+		courbeActive = courbeActive->previous;
+	}
 }
