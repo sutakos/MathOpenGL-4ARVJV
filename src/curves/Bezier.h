@@ -1,7 +1,7 @@
 ﻿#pragma once
 
 #include <vector>
-#indlude "Matrice.h"
+#include "Matrice.h"
 
 class Bezier
 {
@@ -9,29 +9,33 @@ public:
     std::vector<Point> points; // Points de contrôle (P0 ... Pn)
     int k = 50;                // Résolution (nombre de segments)
     bool closed = false;       // Servira pour la fermeture (Point 9)
-    bool Pascal = false;
+    bool pascal = false;
+	int c = 0;
+	bool fill = false;
 
-    Point deCasteljau(double t) const;
-    static double getDistance(Point a, Point b);
+    Point de_casteljau(double t) const;
+    static double get_distance(Point a, Point b);
 
-    std::vector<double> lignePascal(int n) const;
-    Point bezierPascal(double t) const;
+    std::vector<double> ligne_pascal(int n) const;
+    Point bezier_pascal(double t) const;
     
-    Point findCenter() const;
-    void Transformation(const Matrice& Mat);
+    Point find_Center() const;
+    void transformation(const Matrice& mat);
+	void close(int niveau);
+	std::vector<Point> discretize() const;
 };
 
-struct Noeud
+struct noeud
 {
 	Bezier curve;
-	Noeud* next  = nullptr;
-	Noeud* previous = nullptr;
+	noeud* next  = nullptr;
+	noeud* previous = nullptr;
 };
 
-extern Noeud* courbeActive;
-extern Noeud* tete;
+extern noeud* courbe_active;
+extern noeud* tete;
 
-void AddCurves(Bezier Curves);
-void DelCurves(Noeud* Curves);
-void NextCurve();
-void PrevCurve();
+void add_curves(Bezier curves);
+void del_curves();
+void next_curve();
+void prev_curve();

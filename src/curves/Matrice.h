@@ -14,7 +14,7 @@ public:
 	Matrice();
 
 	Matrice multiplier(const Matrice& autre) const;
-	Point appliquerSurPoint(const Point& p) const;
+	Point appliquer_sur_point(const Point& p) const;
 
 	static Matrice translation(double tx, double ty);
 	static Matrice rotation(double angleRad);

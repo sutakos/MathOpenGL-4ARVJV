@@ -1,12 +1,12 @@
 ﻿#include "Bezier.h"
 #include <cmath>
 
-double Bezier::getDistance(Point a, Point b)
+double Bezier::get_distance(Point a, Point b)
 {
     return std::sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y));
 }
 
-Point Bezier::deCasteljau(double t) const
+Point Bezier::de_casteljau(double t) const
 {
     if (points.empty()) return { 0.0, 0.0 };
 
@@ -26,7 +26,7 @@ Point Bezier::deCasteljau(double t) const
     return temp[0];
 }
 
-std::vector<double> Bezier::lignePascal(int n) const
+std::vector<double> Bezier::ligne_pascal(int n) const
 {
 	std::vector<std::vector<double>> triangle(n + 1);
 	
@@ -41,12 +41,12 @@ std::vector<double> Bezier::lignePascal(int n) const
     return triangle[n];
 }
 
-Point Bezier::bezierPascal(double t) const
+Point Bezier::bezier_pascal(double t) const
 {
 	if (points.empty()) return { 0.0, 0.0 };
 
 	int n = points.size() -1;
-	std::vector<double> coef = lignePascal(n);
+	std::vector<double> coef = ligne_pascal(n);
 
 	double x = 0.0, y = 0.0;
 	for (int i = 0; i < n+1; ++i){
@@ -59,35 +59,35 @@ Point Bezier::bezierPascal(double t) const
     return { x, y };
 }
 
-void AddCurves(Bezier Curves)
+void add_curves(Bezier Curves)
 {
-	Noeud* NewNode = new Noeud;
+	noeud* NewNode = new noeud;
 	NewNode->curve = Curves;
-	if(courbeActive)
+	if(courbe_active)
 	{
-		NewNode->previous = courbeActive;
-		courbeActive->next = NewNode;
+		NewNode->previous = courbe_active;
+		courbe_active->next = NewNode;
 	}
 	
 	if (tete == nullptr)
 	{
 		tete = NewNode;
 	}
-	courbeActive = &NewNode;
+	courbe_active = NewNode;
 }
-void DelCurves()
+void del_curves()
 {
-	if (!courbeActive) return;
+	if (!courbe_active) return;
 	
-	Noeud* Curves = courbeActive;
+	noeud* Curves = courbe_active;
 	if (Curves->next != nullptr)
 	{
 		Curves->next->previous = Curves->previous;
-		NextCurve();
+		next_curve();
 	}else
 	{
-		PrevCurve();
-		if (Curves->previous == nullptr) courbeActive = nullptr;
+		prev_curve();
+		if (Curves->previous == nullptr) courbe_active = nullptr;
 	}
 	
 	if (Curves->previous != nullptr)
@@ -101,23 +101,23 @@ void DelCurves()
 	
 	delete Curves;
 }
-void NextCurve()
+void next_curve()
 {
-	if (!courbeActive) return;
-	if (courbeActive->next != nullptr)
+	if (!courbe_active) return;
+	if (courbe_active->next != nullptr)
 	{
-		courbeActive = courbeActive->next;
+		courbe_active = courbe_active->next;
 	}
 }
-void PrevCurve()
+void prev_curve()
 {
-	if (!courbeActive) return;
-	if (courbeActive->previous != nullptr)
+	if (!courbe_active) return;
+	if (courbe_active->previous != nullptr)
 	{
-		courbeActive = courbeActive->previous;
+		courbe_active = courbe_active->previous;
 	}
 }
-Point Bezier::findCenter() const
+Point Bezier::find_Center() const
 {
 	if (points.empty()) return { 0.0, 0.0 };
 	
@@ -133,10 +133,44 @@ Point Bezier::findCenter() const
 
 	return { x, y };
 }
-void Bezier::Transformation(const Matrice& Mat)
+void Bezier::transformation(const Matrice& mat)
 {
 	for (size_t i = 0; i < points.size(); ++i)
 	{
-		point[i] = Mat.appliquerSurPoint(points[i]);
+		points[i] = mat.appliquer_sur_point(points[i]);
 	}
+}
+void Bezier::close(int niveau)
+{
+	c = niveau;
+	closed = (niveau > 0);
+
+	int n = (int)points.size() - 1;
+
+	if (niveau >= 1 && n >= 2)
+	{
+		points[n] = points[0];
+	}
+	if (niveau >= 2 && n >= 3)
+	{
+		points[n - 1].x = 2.0 * points[0].x - points[1].x;
+		points[n - 1].y = 2.0 * points[0].y - points[1].y;
+	}
+	if (niveau >= 3 && n >= 4)
+	{
+		points[n - 2].x = points[2].x - 2.0 * points[1].x + 2.0 * points[n - 1].x;
+		points[n - 2].y = points[2].y - 2.0 * points[1].y + 2.0 * points[n - 1].y;
+	}
+}
+std::vector<Point> Bezier::discretize() const
+{
+	std::vector<Point> poly;
+	if (points.size() < 2) return poly;
+
+	for (int i = 0; i <= k; ++i)
+	{
+		double t = (double)i / k;
+		poly.push_back(pascal ? bezier_pascal(t) : de_casteljau(t));
+	}
+	return poly;
 }

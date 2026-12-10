@@ -26,7 +26,7 @@ Matrice Matrice::multiplier(const Matrice& autre) const
     
     return t;
 }
-Point Matrice::appliquerSurPoint(const Point& p) const
+Point Matrice::appliquer_sur_point(const Point& p) const
 {
     Point res;
     
