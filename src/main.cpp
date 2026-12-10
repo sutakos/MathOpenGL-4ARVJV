@@ -207,13 +207,11 @@ void key_callback(GLFWwindow* window, int key, int scancode, int action, int mod
             courbeActive->curve.points.clear();
             draggedPoint = -1;
         }
-
         if (key == GLFW_KEY_M && action == GLFW_PRESS)
         {
             courbeActive->curve.Pascal = !courbeActive->curve.Pascal;
             std::cout << "Methode active : " << (courbeActive->curve.Pascal ? "Pascal (Directe)" : "De Casteljau") << std::endl;
         }
-
         if (key == GLFW_KEY_B && action == GLFW_PRESS)
         {
             courbeActive->curve.points.clear();
@@ -244,6 +242,20 @@ void key_callback(GLFWwindow* window, int key, int scancode, int action, int mod
             
             std::cout << "Casteljau : " << DureeCasteljau << ", Pascal : " << DureePascal << std::endl;
         }
+        if (key == GLFW_KEY_P && action == GLFW_PRESS)
+        {
+            double xpos, ypos;
+            glfwGetCursorPos(window, &xpos, &ypos);
+            for (int i = 0; i < (int)courbeActive->curve.points.size(); ++i)
+            {
+                if (Bezier::getDistance(courbeActive->curve.points[i], { xpos, ypos }) < 10.0)
+                {
+                    courbeActive->curve.points.insert(courbeActive->curve.points.begin() + i, courbeActive->curve.points[i]);
+                    std::cout << "Point duplique (nouveau degre : " << courbeActive->curve.points.size() - 1 << ")" << std::endl;
+                    return;
+                }
+            }
+        }
     }
 }
 
@@ -270,16 +282,21 @@ int main()
     AddCurves(Bezier());
 
     std::cout << "--- COMMANDES ---" << std::endl;
-    std::cout << "Clic Gauche : Ajouter/Deplacer un point" << std::endl;
-    std::cout << "Fleches G/D : Modifier t" << std::endl;
-    std::cout << "Touches +/- : Modifier resolution (k)" << std::endl;
-    std::cout << "Page UP     : Courbe suivante" << std::endl;
-    std::cout << "Page DOWN   : Courbe précédante" << std::endl;
-    std::cout << "Touche M    : Basculer De Casteljau / Pascal" << std::endl;
-    std::cout << "Touche B    : Benchmark (> 50 points)" << std::endl;
-    std::cout << "Touche C    : Effacer" << std::endl;
-    std::cout << "Touche N    : Nouvelle courbe" << std::endl;
-    std::cout << "Touche supp : Supprimer la courbe actuelle" << std::endl;
+    std::cout << "Clic Gauche       : Ajouter/Deplacer un point" << std::endl;
+    std::cout << "Fleches G/D       : Modifier t" << std::endl;
+    std::cout << "Touches +/-       : Modifier resolution (k)" << std::endl;
+    std::cout << "Page UP           : Courbe suivante" << std::endl;
+    std::cout << "Page DOWN         : Courbe précédante" << std::endl;
+    std::cout << "Touche Z/Q/S/D    : Translation" << std::endl;
+    std::cout << "Touche M          : Basculer De Casteljau / Pascal" << std::endl;
+    std::cout << "Touche B          : Benchmark (> 50 points)" << std::endl;
+    std::cout << "Touche C          : Effacer " << std::endl;
+    std::cout << "Touche N          : Nouvelle courbe" << std::endl;
+    std::cout << "Touche supp       : Supprimer la courbe actuelle" << std::endl;
+    std::cout << "Touche A/E        : Rotation" << std::endl;
+    std::cout << "Touche R/F        : Homotéthie" << std::endl;
+    std::cout << "Touche T/G        : Cisaillement" << std::endl;
+    std::cout << "Touche P          : Dupliquer un point" << std::endl;
 
     while (!glfwWindowShouldClose(window))
     {
