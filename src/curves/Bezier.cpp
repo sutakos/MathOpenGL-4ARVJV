@@ -117,3 +117,26 @@ void PrevCurve()
 		courbeActive = courbeActive->previous;
 	}
 }
+Point Bezier::findCenter() const
+{
+	if (points.empty()) return { 0.0, 0.0 };
+	
+	double x = 0.0;
+	double y = 0.0;
+	for (size_t i = 0; i < points.size(); ++i)
+	{
+		x += points[i].x;
+		y += points[i].y;
+	}
+	x /= points.size();
+	y /= points.size();
+
+	return { x, y };
+}
+void Bezier::Transformation(const Matrice& Mat)
+{
+	for (size_t i = 0; i < points.size(); ++i)
+	{
+		point[i] = Mat.appliquerSurPoint(points[i]);
+	}
+}

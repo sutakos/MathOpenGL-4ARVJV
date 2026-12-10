@@ -164,6 +164,44 @@ void key_callback(GLFWwindow* window, int key, int scancode, int action, int mod
         if (key == GLFW_KEY_LEFT && t_visuel > 0.0)  t_visuel -= 0.01;
         if (key == GLFW_KEY_UP || key == GLFW_KEY_KP_ADD) courbeActive->curve.k += 5;
         if ((key == GLFW_KEY_DOWN || GLFW_KEY_KP_SUBTRACT) && courbeActive->curve.k > 5) courbeActive->curve.k -= 5;
+        // Translation
+        if (key == GLFW_KEY_W) courbeActive->curve.Transformation(Matrice::translation(0, -5));
+        if (key == GLFW_KEY_S) courbeActive->curve.Transformation(Matrice::translation(0, 5));
+        if (key == GLFW_KEY_A) courbeActive->curve.Transformation(Matrice::translation(-5, 0));
+        if (key == GLFW_KEY_D) courbeActive->curve.Transformation(Matrice::translation(5, 0));
+        // Rotation
+        if (key == GLFW_KEY_Q || key == GLFW_KEY_E)
+        {
+            double angle = (key == GLFW_KEY_Q) ? -0.05 : 0.05;
+            Point c = courbeActive->curve.findCenter();
+            courbeActive->curve.Transformation(
+                Matrice::translation(c.x, c.y)
+                .multiplier(Matrice::rotation(angle))
+                .multiplier(Matrice::translation(-c.x, -c.y))
+                );
+        }
+        // Homothétie (Scale)
+        if (key == GLFW_KEY_R || key == GLFW_KEY_F)
+        {
+            double s = (key == GLFW_KEY_R) ? 1.05 : 0.95;
+            Point c = courbeActive->curve.findCenter();
+            courbeActive->curve.Transformation(
+                Matrice::translation(c.x, c.y)
+                .multiplier(Matrice::scale(s, s))
+                .multiplier(Matrice::translation(-c.x, -c.y))
+                );
+        }
+        // Cisaillement (Shear)
+        if (key == GLFW_KEY_T || key == GLFW_KEY_G)
+        {
+            double sh = (key == GLFW_KEY_T) ? 0.05 : -0.05;
+            Point c = courbeActive->curve.findCenter();
+            courbeActive->curve.Transformation(
+                Matrice::translation(c.x, c.y)
+                .multiplier(Matrice::shear(sh, 0.0))
+                .multiplier(Matrice::translation(-c.x, -c.y))
+                );
+        }
         if (key == GLFW_KEY_C)
         {
             courbeActive->curve.points.clear();

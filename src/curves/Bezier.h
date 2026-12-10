@@ -1,12 +1,7 @@
 ﻿#pragma once
 
 #include <vector>
-
-struct Point
-{
-    double x;
-    double y;
-};
+#indlude "Matrice.h"
 
 class Bezier
 {
@@ -21,6 +16,9 @@ public:
 
     std::vector<double> lignePascal(int n) const;
     Point bezierPascal(double t) const;
+    
+    Point findCenter() const;
+    void Transformation(const Matrice& Mat);
 };
 
 struct Noeud
