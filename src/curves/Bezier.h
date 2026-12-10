@@ -14,6 +14,7 @@ public:
     std::vector<Point> points; // Points de contrôle (P0 ... Pn)
     int k = 50;                // Résolution (nombre de segments)
     bool closed = false;       // Servira pour la fermeture (Point 9)
+    bool Pascal = false;
 
     Point deCasteljau(double t) const;
     static double getDistance(Point a, Point b);

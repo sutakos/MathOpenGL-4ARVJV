@@ -9,7 +9,6 @@
 // --- VARIABLES GLOBALES ---
 double t_visuel = 0.5;         // Le 't' pour l'animation du squelette
 int draggedPoint = -1;         // Index du point déplacé
-bool utiliserPascal = false;   // Permet de basculer entre De Casteljau et Pascal
 Noeud* tete = nullptr;
 Noeud* courbeActive = tete;
 
@@ -66,7 +65,7 @@ void render()
         {
             if (courant == courbeActive)
                 glColor3f(0.0f, 1.0f, 0.0f); // Vert pour courbeActive
-            else if (utiliserPascal)
+            else if (courant->curve.Pascal)
                 glColor3f(1.0f, 0.5f, 0.2f); // Orange pour Pascal
             else
                 glColor3f(0.2f, 0.5f, 1.0f); // Bleu pour De Casteljau
@@ -76,7 +75,7 @@ void render()
             for (int i = 0; i <= courant->curve.k; ++i)
             {
                 double t = (double)i / courant->curve.k;
-                Point q = utiliserPascal ? courant->curve.bezierPascal(t) : courant->curve.deCasteljau(t);
+                Point q = courant->curve.Pascal ? courant->curve.bezierPascal(t) : courant->curve.deCasteljau(t);
                 glVertex2d(q.x, q.y);
             }
             glEnd();
@@ -122,6 +121,20 @@ void mouse_button_callback(GLFWwindow* window, int button, int action, int mods)
             draggedPoint = -1;
         }
     }
+    if (button == GLFW_MOUSE_BUTTON_RIGHT && action == GLFW_PRESS)
+    {
+        double xpos, ypos;
+        glfwGetCursorPos(window, &xpos, &ypos);
+        for (int i = 0; i < (int)courbeActive->curve.points.size(); ++i)
+        {
+            if (Bezier::getDistance(courbeActive->curve.points[i], { xpos, ypos }) < 10.0)
+            {
+                courbeActive->curve.points.erase(courbeActive->curve.points.begin() + i);
+                draggedPoint = -1;
+                return;
+            }
+        }
+    }
 }
 
 void cursor_position_callback(GLFWwindow* window, double xpos, double ypos)
@@ -159,8 +172,8 @@ void key_callback(GLFWwindow* window, int key, int scancode, int action, int mod
 
         if (key == GLFW_KEY_M && action == GLFW_PRESS)
         {
-            utiliserPascal = !utiliserPascal;
-            std::cout << "Methode active : " << (utiliserPascal ? "Pascal (Directe)" : "De Casteljau") << std::endl;
+            courbeActive->curve.Pascal = !courbeActive->curve.Pascal;
+            std::cout << "Methode active : " << (courbeActive->curve.Pascal ? "Pascal (Directe)" : "De Casteljau") << std::endl;
         }
 
         if (key == GLFW_KEY_B && action == GLFW_PRESS)
