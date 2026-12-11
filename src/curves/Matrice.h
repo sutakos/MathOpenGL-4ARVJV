@@ -1,10 +1,6 @@
 ﻿#pragma once
 
-struct Point
-{
-	double x;
-	double y;
-};
+#include "math/Vec2.h"
 
 class Matrice
 {
@@ -14,7 +10,7 @@ public:
 	Matrice();
 
 	Matrice multiplier(const Matrice& autre) const;
-	Point appliquer_sur_point(const Point& p) const;
+	Vec2 appliquer_sur_point(const Vec2& p) const; // conserve le poids w
 
 	static Matrice translation(double tx, double ty);
 	static Matrice rotation(double angleRad);

@@ -26,9 +26,9 @@ Matrice Matrice::multiplier(const Matrice& autre) const
     
     return t;
 }
-Point Matrice::appliquer_sur_point(const Point& p) const
+Vec2 Matrice::appliquer_sur_point(const Vec2& p) const
 {
-    Point res;
+    Vec2 res = p; // garde le poids w (NURBS)
     
     res.x = m[0][0] * p.x + m[0][1] * p.y + m[0][2];
     res.y = m[1][0] * p.x + m[1][1] * p.y + m[1][2];
@@ -67,4 +67,4 @@ Matrice Matrice::shear(double shx, double shy)
     t.m[0][1] = shx;
     t.m[1][0] = shy;
     return t;
-}
+}
