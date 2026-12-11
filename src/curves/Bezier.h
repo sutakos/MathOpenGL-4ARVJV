@@ -11,6 +11,7 @@ public:
     bool closed = false;       // Servira pour la fermeture (Point 9)
     bool pascal = false;
 	int c = 0;
+	int raccord = 0;
 	bool fill = false;
 
     Point de_casteljau(double t) const;
@@ -23,6 +24,7 @@ public:
     void transformation(const Matrice& mat);
 	void close(int niveau);
 	std::vector<Point> discretize() const;
+	void raccorder_sur(const Bezier& prev, int niveau);
 };
 
 struct noeud

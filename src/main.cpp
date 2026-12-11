@@ -6,6 +6,7 @@
 #include <cstdlib>
 #include <cmath>
 #include <algorithm>
+#include <string>
 #include "curves/Bezier.h"
 
 // --- VARIABLES GLOBALES ---
@@ -88,11 +89,56 @@ void remplirScanline(const std::vector<Point>& poly)
     glEnd();
 }
 
+void generer8CubiquesC2()
+{
+    while (tete != nullptr)
+    {
+        del_curves();
+    }
+
+    double margeX = 60.0;
+    double largeurTotale = width - 2.0 * margeX;
+    double pasX = largeurTotale / 8.0;
+
+    for (int idx = 0; idx < 8; ++idx)
+    {
+        Bezier b;
+        double x0 = margeX + idx * pasX;
+        double x3 = x0 + pasX;
+        double signe = (idx % 2 == 0) ? -1.0 : 1.0;
+
+        b.points = {
+            { x0, height * 0.5 },
+            { x0 + pasX / 3.0, height * 0.5 + signe * 120.0 },
+            { x0 + 2.0 * pasX / 3.0, height * 0.5 + signe * 120.0 },
+            { x3, height * 0.5 }
+        };
+
+        if (idx > 0)
+        {
+            b.raccord = 3; // Raccord C2 sur la courbe précédente
+        }
+
+        add_curves(b);
+    }
+
+    // Replacer la courbe active sur la première cubique pour manipuler le début de la chaîne
+    courbe_active = tete;
+    draggedPoint = -1;
+    std::cout << "8 courbes cubiques raccordees C2 generees (courbe 1 active)." << std::endl;
+}
+
 void render()
 {
     glClear(GL_COLOR_BUFFER_BIT);
     for (noeud* courant = tete; courant != nullptr; courant = courant->next)
     {
+        // Maintien dynamique du raccord C0 / C1 / C2 avec la courbe précédente
+        if (courant->previous != nullptr && courant->curve.raccord > 0)
+        {
+            courant->curve.raccorder_sur(courant->previous->curve, courant->curve.raccord);
+        }
+
         if (courant->curve.points.empty()) continue;
 
         // 1. Polygone de contrôle
@@ -105,7 +151,7 @@ void render()
         if (courant->curve.points.size() >= 2)
         {
             if (courant == courbe_active)
-                glColor3f(0.0f, 1.0f, 0.0f); // Vert pour courbeActive
+                glColor3f(0.0f, 1.0f, 0.0f); // Vert pour courbe_active
             else if (courant->curve.pascal)
                 glColor3f(1.0f, 0.5f, 0.2f); // Orange pour Pascal
             else
@@ -121,7 +167,7 @@ void render()
             }
             glEnd();
             glLineWidth(1.0f);
-            
+
             std::vector<Point> poly = courant->curve.discretize();
             if (courant->curve.closed && courant->curve.fill)
             {
@@ -197,6 +243,11 @@ void key_callback(GLFWwindow* window, int key, int scancode, int action, int mod
         add_curves(Bezier());
         draggedPoint = -1;
     }
+    if (action == GLFW_PRESS && key == GLFW_KEY_8)
+    {
+        generer8CubiquesC2();
+        return;
+    }
     if (!courbe_active) return;
     if (action == GLFW_PRESS)
     {
@@ -209,10 +260,32 @@ void key_callback(GLFWwindow* window, int key, int scancode, int action, int mod
     {
         if (key == GLFW_KEY_RIGHT && t_visuel < 1.0) t_visuel += 0.01;
         if (key == GLFW_KEY_LEFT && t_visuel > 0.0)  t_visuel -= 0.01;
-        if (key == GLFW_KEY_UP || key == GLFW_KEY_KP_ADD || key == GLFW_KEY_EQUAL)courbe_active->curve.k += 5;
-        if ((key == GLFW_KEY_DOWN || key == GLFW_KEY_KP_SUBTRACT || key == GLFW_KEY_MINUS) && courbe_active->curve.k > 5)courbe_active->curve.k -= 5;
-        if (key == GLFW_KEY_L) courbe_active->curve.close((courbe_active->curve.c + 1) % 4);
-        if (key == GLFW_KEY_O) courbe_active->curve.fill = !courbe_active->curve.fill;
+        if (key == GLFW_KEY_UP || key == GLFW_KEY_KP_ADD || key == GLFW_KEY_EQUAL) courbe_active->curve.k += 5;
+        if ((key == GLFW_KEY_DOWN || key == GLFW_KEY_KP_SUBTRACT || key == GLFW_KEY_MINUS) && courbe_active->curve.k > 5) courbe_active->curve.k -= 5;
+
+        if (key == GLFW_KEY_L && action == GLFW_PRESS)
+        {
+            courbe_active->curve.close((courbe_active->curve.c + 1) % 4);
+        }
+        if (key == GLFW_KEY_O && action == GLFW_PRESS)
+        {
+            courbe_active->curve.fill = !courbe_active->curve.fill;
+        }
+        if (key == GLFW_KEY_J && action == GLFW_PRESS)
+        {
+            if (courbe_active->previous != nullptr)
+            {
+                int nextNiveau = (courbe_active->curve.raccord + 1) % 4;
+                courbe_active->curve.raccorder_sur(courbe_active->previous->curve, nextNiveau);
+                std::cout << "Raccord avec courbe precedente : "
+                          << (nextNiveau == 0 ? "Aucun" : "C" + std::to_string(nextNiveau - 1)) << std::endl;
+            }
+            else
+            {
+                std::cout << "Aucune courbe precedente sur laquelle se raccorder." << std::endl;
+            }
+        }
+
         // Translation
         if (key == GLFW_KEY_W) courbe_active->curve.transformation(Matrice::translation(0, -5));
         if (key == GLFW_KEY_S) courbe_active->curve.transformation(Matrice::translation(0, 5));
@@ -227,7 +300,7 @@ void key_callback(GLFWwindow* window, int key, int scancode, int action, int mod
                 Matrice::translation(c.x, c.y)
                 .multiplier(Matrice::rotation(angle))
                 .multiplier(Matrice::translation(-c.x, -c.y))
-                );
+            );
         }
         // Homothétie (Scale)
         if (key == GLFW_KEY_R || key == GLFW_KEY_F)
@@ -238,7 +311,7 @@ void key_callback(GLFWwindow* window, int key, int scancode, int action, int mod
                 Matrice::translation(c.x, c.y)
                 .multiplier(Matrice::scale(s, s))
                 .multiplier(Matrice::translation(-c.x, -c.y))
-                );
+            );
         }
         // Cisaillement (Shear)
         if (key == GLFW_KEY_T || key == GLFW_KEY_G)
@@ -249,9 +322,9 @@ void key_callback(GLFWwindow* window, int key, int scancode, int action, int mod
                 Matrice::translation(c.x, c.y)
                 .multiplier(Matrice::shear(sh, 0.0))
                 .multiplier(Matrice::translation(-c.x, -c.y))
-                );
+            );
         }
-        if (key == GLFW_KEY_C)
+        if (key == GLFW_KEY_C && action == GLFW_PRESS)
         {
             courbe_active->curve.points.clear();
             draggedPoint = -1;
@@ -266,13 +339,11 @@ void key_callback(GLFWwindow* window, int key, int scancode, int action, int mod
             courbe_active->curve.points.clear();
             for (int i = 0; i < 65; ++i)
             {
-                double xpos, ypos;
-                xpos = std::rand() % (width * 2) - width / 2;
-                ypos = std::rand() % (height * 2) - height / 2;
-                
+                double xpos = std::rand() % (width * 2) - width / 2;
+                double ypos = std::rand() % (height * 2) - height / 2;
                 courbe_active->curve.points.push_back({ xpos, ypos });
             }
-            
+
             auto t1 = std::chrono::high_resolution_clock::now();
             for (int i = 0; i < (int)courbe_active->curve.k; ++i)
             {
@@ -280,7 +351,7 @@ void key_callback(GLFWwindow* window, int key, int scancode, int action, int mod
                 courbe_active->curve.de_casteljau(t);
             }
             auto DureeCasteljau = std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::high_resolution_clock::now() - t1).count();
-            
+
             auto t2 = std::chrono::high_resolution_clock::now();
             for (int i = 0; i < (int)courbe_active->curve.k; ++i)
             {
@@ -288,7 +359,7 @@ void key_callback(GLFWwindow* window, int key, int scancode, int action, int mod
                 courbe_active->curve.bezier_pascal(t);
             }
             auto DureePascal = std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::high_resolution_clock::now() - t2).count();
-            
+
             std::cout << "Casteljau : " << DureeCasteljau << ", Pascal : " << DureePascal << std::endl;
         }
         if (key == GLFW_KEY_P && action == GLFW_PRESS)
@@ -327,9 +398,9 @@ int main()
     glMatrixMode(GL_MODELVIEW);
 
     glClearColor(0.1f, 0.1f, 0.1f, 1.0f);
-    
+
     add_curves(Bezier());
-    
+
     std::cout << "--- COMMANDES ---" << '\n';
     std::cout << "Clic Gauche       : Ajouter / Deplacer un point" << '\n';
     std::cout << "Clic Droit        : Supprimer un point" << '\n';
@@ -347,7 +418,9 @@ int main()
     std::cout << "Touches R/F       : Homothetie" << '\n';
     std::cout << "Touches T/G       : Cisaillement" << '\n';
     std::cout << "Touche L          : Fermer la courbe (Ouvert / C0 / C1 / C2)" << '\n';
-    std::cout << "Touche O          : Activer / Desactiver le remplissage (Scanline)" << std::endl;
+    std::cout << "Touche O          : Activer / Desactiver le remplissage (Scanline)" << '\n';
+    std::cout << "Touche J          : Raccorder a la courbe precedente (Aucun / C0 / C1 / C2)" << '\n';
+    std::cout << "Touche 8          : Generer 8 cubiques raccordees C2 (test controle local)" << std::endl;
 
     while (!glfwWindowShouldClose(window))
     {
