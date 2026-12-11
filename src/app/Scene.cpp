@@ -1,82 +1,106 @@
-﻿#include <cmath>
-#include <iostream>
-#include <vector>
+﻿#include "app/Scene.h"
+
+#include <stdexcept>
+#include <utility>
 
 #include "curves/BSpline.h"
+#include "curves/Bezier.h"
 
-int main() {
-    BSpline curve;
-    curve.degree = 3;
-    curve.clamped = false;
-
-    for (int i = 0; i < 20; ++i) {
-        const double x = 35.0 + 28.0 * i;
-        const double y = 280.0 + 75.0 * std::sin(0.45 * i);
-        curve.pts.emplace_back(x, y, 1.0);
+NURBS& Scene::addCurve(std::unique_ptr<NURBS> curve) {
+    if (!curve) {
+        throw std::invalid_argument("Scene::addCurve: curve cannot be null");
     }
 
-    curve.resetKnots();
-    if (!curve.isValid()) {
-        std::cerr << "ECHEC : la B-Spline de test n'est pas valide.\n";
-        return 1;
+    NURBS* raw = curve.get();
+    curveList.push_back(std::move(curve));
+    selectedCurve = raw;
+    return *raw;
+}
+
+BSpline& Scene::addBSpline() {
+    std::unique_ptr<BSpline> curve = std::make_unique<BSpline>();
+    BSpline* raw = curve.get();
+    addCurve(std::move(curve));
+    return *raw;
+}
+
+Bezier& Scene::addBezier() {
+    std::unique_ptr<Bezier> curve = std::make_unique<Bezier>();
+    Bezier* raw = curve.get();
+    addCurve(std::move(curve));
+    return *raw;
+}
+
+bool Scene::select(NURBS* curve) {
+    if (!curve) {
+        selectedCurve = nullptr;
+        return true;
     }
 
-    const int controlIndex = 8;
-    const int sampleCount = 4000;
-    const double tolerance = 1e-7;
-    const double supportStart = curve.knots[controlIndex];
-    const double supportEnd = curve.knots[controlIndex + curve.degree + 1];
-
-    std::vector<Vec2> samplesBefore;
-    samplesBefore.reserve(sampleCount + 1);
-
-    const double tMin = curve.tMin();
-    const double tMax = curve.tMax();
-
-    for (int i = 0; i <= sampleCount; ++i) {
-        const double t = tMin + (tMax - tMin) * i / sampleCount;
-        samplesBefore.push_back(curve.evaluate(t));
-    }
-
-    curve.pts[controlIndex].x += 90.0;
-    curve.pts[controlIndex].y -= 55.0;
-
-    int unaffectedSamples = 0;
-    int affectedSamples = 0;
-
-    for (int i = 0; i <= sampleCount; ++i) {
-        const double t = tMin + (tMax - tMin) * i / sampleCount;
-        const Vec2 after = curve.evaluate(t);
-        const Vec2 before = samplesBefore[i];
-        const double difference = std::hypot(after.x - before.x, after.y - before.y);
-        const bool insideSupport = t >= supportStart && t <= supportEnd;
-
-        if (insideSupport) {
-            if (difference > tolerance) ++affectedSamples;
-        } else {
-            ++unaffectedSamples;
-            if (difference > tolerance) {
-                std::cerr << "ECHEC : la courbe a changé hors du support local, t="
-                          << t << ", différence=" << difference << '\n';
-                return 1;
-            }
+    for (const std::unique_ptr<NURBS>& owned : curveList) {
+        if (owned.get() == curve) {
+            selectedCurve = curve;
+            return true;
         }
     }
 
-    if (unaffectedSamples == 0) {
-        std::cerr << "ECHEC : aucun échantillon hors du support n'a été vérifié.\n";
-        return 1;
+    return false;
+}
+
+void Scene::selectNext() {
+    if (curveList.empty()) {
+        selectedCurve = nullptr;
+        return;
     }
 
-    if (affectedSamples == 0) {
-        std::cerr << "ECHEC : aucun échantillon dans le support n'a changé.\n";
-        return 1;
+    bool selectedFound = false;
+    for (const std::unique_ptr<NURBS>& owned : curveList) {
+        if (selectedFound) {
+            selectedCurve = owned.get();
+            return;
+        }
+        if (owned.get() == selectedCurve) selectedFound = true;
     }
 
-    std::cout << "REUSSITE : contrôle local vérifié sur une B-Spline cubique à 20 points.\n"
-              << "Point déplacé : " << controlIndex << '\n'
-              << "Support paramétrique : [" << supportStart << ", " << supportEnd << "]\n"
-              << "Échantillons inchangés hors support : " << unaffectedSamples << '\n'
-              << "Échantillons modifiés dans le support : " << affectedSamples << '\n';
-    return 0;
+    selectedCurve = curveList.front().get();
+}
+
+void Scene::selectPrevious() {
+    if (curveList.empty()) {
+        selectedCurve = nullptr;
+        return;
+    }
+
+    NURBS* previous = nullptr;
+    NURBS* last = curveList.back().get();
+
+    for (const std::unique_ptr<NURBS>& owned : curveList) {
+        NURBS* current = owned.get();
+        if (current == selectedCurve) {
+            selectedCurve = previous ? previous : last;
+            return;
+        }
+        previous = current;
+    }
+
+    selectedCurve = last;
+}
+
+bool Scene::removeSelected() {
+    if (!selectedCurve || curveList.empty()) return false;
+
+    NURBS* curveToRemove = selectedCurve;
+
+    for (CurveList::iterator it = curveList.begin(); it != curveList.end(); ++it) {
+        if (it->get() == curveToRemove) {
+            if (curveList.size() == 1) selectedCurve = nullptr;
+            else selectNext();
+
+            curveList.erase(it);
+            return true;
+        }
+    }
+
+    selectedCurve = nullptr;
+    return false;
 }

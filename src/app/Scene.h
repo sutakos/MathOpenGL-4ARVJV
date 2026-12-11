@@ -7,6 +7,7 @@
 #include "curves/NURBS.h"
 
 class BSpline;
+class Bezier;
 
 class Scene {
 public:
@@ -14,6 +15,7 @@ public:
 
     NURBS& addCurve(std::unique_ptr<NURBS> curve);
     BSpline& addBSpline();
+    Bezier& addBezier();
 
     bool select(NURBS* curve);
     void selectNext();

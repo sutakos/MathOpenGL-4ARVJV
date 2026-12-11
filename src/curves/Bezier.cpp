@@ -1,35 +1,91 @@
-﻿#include "Bezier.h"
+﻿#include "curves/Bezier.h"
 #include <cmath>
 
-double Bezier::get_distance(Point a, Point b)
+// Une Bezier de degre n est la NURBS de degre n dont le vecteur nodal vaut
+// [0,...,0, 1,...,1] (n+1 zeros puis n+1 uns).
+// A appeler chaque fois que le NOMBRE de points change.
+void Bezier::resetKnots()
+{
+	int n = (int)pts.size() - 1;
+
+	knots.clear();
+
+	if (n < 1)
+	{
+		// Moins de 2 points : pas de courbe (isValid() renverra false)
+		degree = 0;
+		return;
+	}
+
+	degree = n;
+
+	for (int i = 0; i <= n; ++i)
+	{
+		knots.push_back(0.0);
+	}
+	for (int i = 0; i <= n; ++i)
+	{
+		knots.push_back(1.0);
+	}
+}
+
+// Redefinit NURBS::evaluate : on calcule le point avec la methode choisie
+Vec2 Bezier::evaluate(double t) const
+{
+	if (pascal)
+	{
+		return bezier_pascal(t);
+	}
+	return de_casteljau(t);
+}
+
+double Bezier::get_distance(Vec2 a, Vec2 b)
 {
     return std::sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y));
 }
 
-Point Bezier::de_casteljau(double t) const
+// De Casteljau iteratif.
+// Pour gerer les poids (NURBS), chaque point P = (x, y) de poids w est
+// remplace par le point homogene (w*x, w*y, w). On fait l'algorithme du
+// cours sur ces 3 coordonnees, puis on divise par w a la fin.
+// Si tous les poids valent 1, c'est exactement l'algorithme du cours.
+Vec2 Bezier::de_casteljau(double t) const
 {
-    if (points.empty()) return { 0.0, 0.0 };
+    if (pts.empty()) return { 0.0, 0.0 };
 
-    std::vector<Point> temp = points;
+    std::vector<Vec2> temp;
+    for (size_t i = 0; i < pts.size(); ++i)
+    {
+        Vec2 homogene(pts[i].w * pts[i].x, pts[i].w * pts[i].y, pts[i].w);
+        temp.push_back(homogene);
+    }
+
     while (temp.size() > 1)
     {
-        std::vector<Point> nouveaux_points;
+        std::vector<Vec2> nouveaux_points;
         for (size_t i = 0; i < temp.size() - 1; ++i)
         {
-            nouveaux_points.push_back({
+            Vec2 milieu(
                 (1.0 - t) * temp[i].x + t * temp[i + 1].x,
-                (1.0 - t) * temp[i].y + t * temp[i + 1].y
-            });
+                (1.0 - t) * temp[i].y + t * temp[i + 1].y,
+                (1.0 - t) * temp[i].w + t * temp[i + 1].w
+            );
+            nouveaux_points.push_back(milieu);
         }
         temp = nouveaux_points;
     }
-    return temp[0];
+
+    Vec2 resultat = temp[0];
+    if (resultat.w == 0.0) return { 0.0, 0.0 };
+
+    // Retour en coordonnees normales : on divise par w
+    return Vec2(resultat.x / resultat.w, resultat.y / resultat.w);
 }
 
-std::vector<double> Bezier::ligne_pascal(int n) const
+std::vector<double> Bezier::ligne_pascal(int n)
 {
 	std::vector<std::vector<double>> triangle(n + 1);
-	
+
 	for (int r = 0; r < n+1; ++r){
 		triangle[r].resize(r+1);
 		triangle[r][0] = 1;
@@ -41,103 +97,53 @@ std::vector<double> Bezier::ligne_pascal(int n) const
     return triangle[n];
 }
 
-Point Bezier::bezier_pascal(double t) const
+// Formule directe : C(t) = somme( C(n,i) t^i (1-t)^(n-i) w_i P_i ) / somme( C(n,i) t^i (1-t)^(n-i) w_i )
+// Si tous les poids valent 1, le denominateur vaut 1.
+Vec2 Bezier::bezier_pascal(double t) const
 {
-	if (points.empty()) return { 0.0, 0.0 };
+	if (pts.empty()) return { 0.0, 0.0 };
 
-	int n = points.size() -1;
+	int n = (int)pts.size() - 1;
 	std::vector<double> coef = ligne_pascal(n);
 
-	double x = 0.0, y = 0.0;
-	for (int i = 0; i < n+1; ++i){
-		double w = coef[i] * std::pow(t,i) * std::pow(1 - t, n - i);
-		
-		x += w * points[i].x;
-		y += w * points[i].y;
-	}
-
-    return { x, y };
-}
-
-void add_curves(Bezier Curves)
-{
-	noeud* NewNode = new noeud;
-	NewNode->curve = Curves;
-	if(courbe_active)
-	{
-		NewNode->previous = courbe_active;
-		courbe_active->next = NewNode;
-	}
-	
-	if (tete == nullptr)
-	{
-		tete = NewNode;
-	}
-	courbe_active = NewNode;
-}
-void del_curves()
-{
-	if (!courbe_active) return;
-	
-	noeud* Curves = courbe_active;
-	if (Curves->next != nullptr)
-	{
-		Curves->next->previous = Curves->previous;
-		next_curve();
-	}else
-	{
-		prev_curve();
-		if (Curves->previous == nullptr) courbe_active = nullptr;
-	}
-	
-	if (Curves->previous != nullptr)
-	{
-		Curves->previous->next = Curves->next;
-	}
-	else
-	{
-		tete = Curves->next;
-	}
-	
-	delete Curves;
-}
-void next_curve()
-{
-	if (!courbe_active) return;
-	if (courbe_active->next != nullptr)
-	{
-		courbe_active = courbe_active->next;
-	}
-}
-void prev_curve()
-{
-	if (!courbe_active) return;
-	if (courbe_active->previous != nullptr)
-	{
-		courbe_active = courbe_active->previous;
-	}
-}
-Point Bezier::find_Center() const
-{
-	if (points.empty()) return { 0.0, 0.0 };
-	
 	double x = 0.0;
 	double y = 0.0;
-	for (size_t i = 0; i < points.size(); ++i)
-	{
-		x += points[i].x;
-		y += points[i].y;
+	double sommePoids = 0.0;
+
+	for (int i = 0; i < n+1; ++i){
+		double bernstein = coef[i] * std::pow(t, i) * std::pow(1 - t, n - i);
+		double b = bernstein * pts[i].w;
+
+		x += b * pts[i].x;
+		y += b * pts[i].y;
+		sommePoids += b;
 	}
-	x /= points.size();
-	y /= points.size();
+
+	if (sommePoids == 0.0) return { 0.0, 0.0 };
+    return Vec2(x / sommePoids, y / sommePoids);
+}
+
+Vec2 Bezier::find_Center() const
+{
+	if (pts.empty()) return { 0.0, 0.0 };
+
+	double x = 0.0;
+	double y = 0.0;
+	for (size_t i = 0; i < pts.size(); ++i)
+	{
+		x += pts[i].x;
+		y += pts[i].y;
+	}
+	x /= pts.size();
+	y /= pts.size();
 
 	return { x, y };
 }
 void Bezier::transformation(const Matrice& mat)
 {
-	for (size_t i = 0; i < points.size(); ++i)
+	for (size_t i = 0; i < pts.size(); ++i)
 	{
-		points[i] = mat.appliquer_sur_point(points[i]);
+		pts[i] = mat.appliquer_sur_point(pts[i]);
 	}
 }
 void Bezier::close(int niveau)
@@ -145,32 +151,32 @@ void Bezier::close(int niveau)
 	c = niveau;
 	closed = (niveau > 0);
 
-	int n = (int)points.size() - 1;
+	int n = (int)pts.size() - 1;
 
 	if (niveau >= 1 && n >= 2)
 	{
-		points[n] = points[0];
+		pts[n] = pts[0];
 	}
 	if (niveau >= 2 && n >= 3)
 	{
-		points[n - 1].x = 2.0 * points[0].x - points[1].x;
-		points[n - 1].y = 2.0 * points[0].y - points[1].y;
+		pts[n - 1].x = 2.0 * pts[0].x - pts[1].x;
+		pts[n - 1].y = 2.0 * pts[0].y - pts[1].y;
 	}
 	if (niveau >= 3 && n >= 4)
 	{
-		points[n - 2].x = points[2].x - 2.0 * points[1].x + 2.0 * points[n - 1].x;
-		points[n - 2].y = points[2].y - 2.0 * points[1].y + 2.0 * points[n - 1].y;
+		pts[n - 2].x = pts[2].x - 2.0 * pts[1].x + 2.0 * pts[n - 1].x;
+		pts[n - 2].y = pts[2].y - 2.0 * pts[1].y + 2.0 * pts[n - 1].y;
 	}
 }
-std::vector<Point> Bezier::discretize() const
+std::vector<Vec2> Bezier::discretize() const
 {
-	std::vector<Point> poly;
-	if (points.size() < 2) return poly;
+	std::vector<Vec2> poly;
+	if (pts.size() < 2) return poly;
 
 	for (int i = 0; i <= k; ++i)
 	{
 		double t = (double)i / k;
-		poly.push_back(pascal ? bezier_pascal(t) : de_casteljau(t));
+		poly.push_back(evaluate(t));
 	}
 	return poly;
 }
