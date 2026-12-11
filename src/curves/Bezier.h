@@ -11,38 +11,30 @@
 class Bezier : public NURBS
 {
 public:
-    std::vector<Point> pts; // Points de contrôle (P0 ... Pn)
-    int k = 50;                // Résolution (nombre de segments)
-    bool closed = false;       // Servira pour la fermeture (Point 9)
-    bool pascal = false;
-	  int c = 0;
-	  int raccord = 0;
-	  bool fill = false;
+	int k = 50;                // Resolution (nombre de segments)
+	bool closed = false;       // Fermeture de la courbe
+	bool pascal = false;       // Methode d'evaluation (false = De Casteljau, true = Pascal)
+	int c = 0;                 // Niveau de continuite de fermeture (0..3)
+	int raccord = 0;           // Niveau de raccord avec la courbe precedente (0..3)
+	bool fill = false;         // Remplissage Scanline
 
-    // A appeler des que le NOMBRE de points change (ajout, suppression,
-    // duplication) : met a jour le degre et le vecteur nodal de Bezier.
-    void resetKnots() override;
+	// A appeler des que le NOMBRE de points change (ajout, suppression,
+	// duplication) : met a jour le degre et le vecteur nodal de Bezier.
+	void resetKnots() override;
 
-    std::vector<double> ligne_pascal(int n) const;
-    Point bezier_pascal(double t) const;
-    
-    Point find_Center() const;
-    void transformation(const Matrice& mat);
-	  void close(int niveau);
-	  std::vector<Point> discretize() const;
-	  void raccorder_sur(const Bezier& prev, int niveau);
-    // C(t) pour t dans [0,1], par De Casteljau ou Pascal selon "pascal".
-    // Rationnelle si des poids w != 1 sont utilises.
-    Vec2 evaluate(double t) const override;
+	// C(t) pour t dans [0,1], par De Casteljau ou Pascal selon "pascal".
+	// Rationnelle si des poids w != 1 sont utilises.
+	Vec2 evaluate(double t) const override;
 
-    Vec2 de_casteljau(double t) const;
-    Vec2 bezier_pascal(double t) const;
-    static std::vector<double> ligne_pascal(int n);
+	Vec2 de_casteljau(double t) const;
+	Vec2 bezier_pascal(double t) const;
+	static std::vector<double> ligne_pascal(int n);
 
-    static double get_distance(Vec2 a, Vec2 b);
+	static double get_distance(Vec2 a, Vec2 b);
 
-    Vec2 find_Center() const;
-    void transformation(const Matrice& mat);
+	Vec2 find_Center() const;
+	void transformation(const Matrice& mat);
 	void close(int niveau);
 	std::vector<Vec2> discretize() const;
+	void raccorder_sur(const Bezier& prev, int niveau);
 };

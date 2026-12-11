@@ -7,7 +7,6 @@
 #include <cstdlib>
 #include <cmath>
 #include <algorithm>
-#include <string>
 #include "app/Scene.h"
 #include "curves/Bezier.h"
 #include "curves/BSpline.h"
@@ -29,21 +28,16 @@ int width = 800, height = 600;
 // COURBE SELECTIONNEE
 // =====================================================================
 
-// Courbe selectionnee, ou nullptr si la scene est vide
 NURBS* active()
 {
     return scene.selected();
 }
 
-// Courbe selectionnee si c'est une Bezier, sinon nullptr.
-// dynamic_cast renvoie nullptr quand l'objet n'est pas une Bezier.
 Bezier* activeBezier()
 {
     return dynamic_cast<Bezier*>(scene.selected());
 }
 
-// A appeler quand le NOMBRE de points d'une courbe change :
-// met a jour le vecteur nodal (et le degre pour une Bezier).
 void pointsChanged(NURBS& curve)
 {
     curve.resetKnots();
@@ -55,8 +49,6 @@ void deselectionnerPoints()
     selectedPoint = -1;
 }
 
-// Si la courbe selectionnee n'a aucun point, on la supprime.
-// Ainsi N et J remplacent une courbe vide au lieu d'empiler des courbes invisibles.
 void retirerCourbeVide()
 {
     NURBS* curve = active();
@@ -80,7 +72,6 @@ BSpline& nouvelleBSpline()
     return scene.addBSpline();
 }
 
-// Numero (1, 2, 3...) de la courbe selectionnee dans la liste, 0 si aucune
 int numeroCourbeSelectionnee()
 {
     int numero = 1;
@@ -95,7 +86,6 @@ int numeroCourbeSelectionnee()
     return 0;
 }
 
-// Affiche la courbe selectionnee dans la console et dans le titre de la fenetre
 void printSelection(GLFWwindow* window)
 {
     std::string texte;
@@ -122,7 +112,6 @@ void printSelection(GLFWwindow* window)
     glfwSetWindowTitle(window, texte.c_str());
 }
 
-// Index du point de controle sous la souris (a moins de 10 pixels), -1 si aucun
 int trouverPoint(const NURBS& curve, double x, double y)
 {
     for (int i = 0; i < (int)curve.pts.size(); ++i)
@@ -139,7 +128,6 @@ int trouverPoint(const NURBS& curve, double x, double y)
 // AFFICHAGE
 // =====================================================================
 
-// Relie les points 2 a 2 par des segments
 void dessinerLigne(const std::vector<Vec2>& points)
 {
     glBegin(GL_LINE_STRIP);
@@ -161,10 +149,6 @@ void dessinerPoints(const std::vector<Vec2>& points, float taille)
     glEnd();
 }
 
-// Squelette de De Casteljau pour le parametre t.
-// Meme calcul que Bezier::de_casteljau : en coordonnees homogenes
-// (w*x, w*y, w), et on affiche (x/w, y/w). Le point rouge reste donc
-// sur la courbe meme quand les poids ne valent pas 1.
 void dessinerSqueletteCasteljau(const std::vector<Vec2>& points, double t)
 {
     if (points.size() < 2) return;
@@ -177,8 +161,8 @@ void dessinerSqueletteCasteljau(const std::vector<Vec2>& points, double t)
 
     while (niveau.size() > 1)
     {
-        std::vector<Vec2> suivant;      // points calcules (coordonnees homogenes)
-        std::vector<Vec2> aAfficher;    // les memes points en coordonnees normales
+        std::vector<Vec2> suivant;
+        std::vector<Vec2> aAfficher;
         for (size_t i = 0; i < niveau.size() - 1; ++i)
         {
             Vec2 q(
@@ -198,7 +182,6 @@ void dessinerSqueletteCasteljau(const std::vector<Vec2>& points, double t)
         niveau = suivant;
     }
 
-    // Le dernier point restant est C(t)
     std::vector<Vec2> pointCourbe;
     pointCourbe.push_back(Vec2(niveau[0].x / niveau[0].w, niveau[0].y / niveau[0].w));
     glColor3f(1.0f, 0.0f, 0.0f);
@@ -244,11 +227,11 @@ void remplirScanline(const std::vector<Vec2>& poly)
     glEnd();
 }
 
-void generer8CubiquesC2()
+void generer8CubiquesC2(GLFWwindow* window)
 {
-    while (tete != nullptr)
+    while (scene.size() > 0)
     {
-        del_curves();
+        scene.removeSelected();
     }
 
     double margeX = 60.0;
@@ -257,52 +240,46 @@ void generer8CubiquesC2()
 
     for (int idx = 0; idx < 8; ++idx)
     {
-        Bezier b;
+        Bezier& b = scene.addBezier();
         double x0 = margeX + idx * pasX;
         double x3 = x0 + pasX;
         double signe = (idx % 2 == 0) ? -1.0 : 1.0;
 
         b.pts = {
-            { x0, height * 0.5 },
-            { x0 + pasX / 3.0, height * 0.5 + signe * 120.0 },
-            { x0 + 2.0 * pasX / 3.0, height * 0.5 + signe * 120.0 },
-            { x3, height * 0.5 }
+            Vec2(x0, height * 0.5),
+            Vec2(x0 + pasX / 3.0, height * 0.5 + signe * 120.0),
+            Vec2(x0 + 2.0 * pasX / 3.0, height * 0.5 + signe * 120.0),
+            Vec2(x3, height * 0.5)
         };
+        pointsChanged(b);
 
         if (idx > 0)
         {
-            b.raccord = 3; // Raccord C2 sur la courbe précédente
+            b.raccord = 3; // Raccord C2 sur la courbe precedente
         }
-
-        add_curves(b);
     }
 
-    // Replacer la courbe active sur la première cubique pour manipuler le début de la chaîne
-    courbe_active = tete;
-    draggedPoint = -1;
+    // Revenir sur la premiere cubique pour manipuler le debut de la chaine
+    if (!scene.curves().empty())
+    {
+        while (scene.selected() != scene.curves().front().get())
+        {
+            scene.selectNext();
+        }
+    }
+
+    deselectionnerPoints();
+    printSelection(window);
     std::cout << "8 courbes cubiques raccordees C2 generees (courbe 1 active)." << std::endl;
 }
 
-void render()
-{
-    glClear(GL_COLOR_BUFFER_BIT);
-    for (noeud* courant = tete; courant != nullptr; courant = courant->next)
-    {
-        // Maintien dynamique du raccord C0 / C1 / C2 avec la courbe précédente
-        if (courant->previous != nullptr && courant->curve.raccord > 0)
-        {
-            courant->curve.raccorder_sur(courant->previous->curve, courant->curve.raccord);
-        }
-
-        if (courant->curve.pts.empty()) continue;
-// Dessine une courbe : polygone de controle, courbe, points de controle
 void dessinerCourbe(const NURBS& curve, bool estSelectionnee)
 {
     if (curve.pts.empty()) return;
 
     const Bezier* bezier = dynamic_cast<const Bezier*>(&curve);
 
-    // 1. Polygone de controle : cyan si la courbe est selectionnee, gris sinon
+    // 1. Polygone de controle
     if (estSelectionnee)
     {
         glColor3f(0.0f, 0.9f, 0.9f);
@@ -316,7 +293,6 @@ void dessinerCourbe(const NURBS& curve, bool estSelectionnee)
     // 2. La courbe elle-meme
     if (bezier != nullptr)
     {
-        // Bezier : De Casteljau ou Pascal (Bezier::evaluate choisit)
         if (bezier->pts.size() >= 2)
         {
             if (estSelectionnee)
@@ -345,16 +321,15 @@ void dessinerCourbe(const NURBS& curve, bool estSelectionnee)
     }
     else
     {
-        // BSpline : Cox-de Boor (NURBS::sample)
         if (curve.isValid())
         {
             if (estSelectionnee)
             {
-                glColor3f(0.0f, 1.0f, 0.0f);   // vert : courbe selectionnee
+                glColor3f(0.0f, 1.0f, 0.0f);
             }
             else
             {
-                glColor3f(0.9f, 0.4f, 0.9f);   // violet : BSpline
+                glColor3f(0.9f, 0.4f, 0.9f);
             }
             glLineWidth(2.0f);
             dessinerLigne(curve.sample(bsplineSteps));
@@ -368,7 +343,7 @@ void dessinerCourbe(const NURBS& curve, bool estSelectionnee)
         dessinerSqueletteCasteljau(bezier->pts, t_visuel);
     }
 
-    // 4. Points de controle : cyan et plus gros si la courbe est selectionnee
+    // 4. Points de controle
     if (estSelectionnee)
     {
         glColor3f(0.0f, 0.9f, 0.9f);
@@ -380,7 +355,7 @@ void dessinerCourbe(const NURBS& curve, bool estSelectionnee)
         dessinerPoints(curve.pts, 6.0f);
     }
 
-    // 5. Point selectionne (celui dont la molette change le poids) en magenta
+    // 5. Point selectionne (poids ajustable a la molette) en magenta
     if (estSelectionnee && selectedPoint >= 0 && selectedPoint < (int)curve.pts.size())
     {
         std::vector<Vec2> pointSelectionne;
@@ -394,7 +369,21 @@ void render()
 {
     glClear(GL_COLOR_BUFFER_BIT);
 
-    for (const std::unique_ptr<NURBS>& owned : scene.curves())
+    const auto& curves = scene.curves();
+
+    // Maintien dynamique des raccords C0 / C1 / C2 entre courbes de Bezier consecutives
+    const Bezier* prevBezier = nullptr;
+    for (const std::unique_ptr<NURBS>& owned : curves)
+    {
+        Bezier* currBezier = dynamic_cast<Bezier*>(owned.get());
+        if (currBezier != nullptr && prevBezier != nullptr && currBezier->raccord > 0)
+        {
+            currBezier->raccorder_sur(*prevBezier, currBezier->raccord);
+        }
+        prevBezier = currBezier;
+    }
+
+    for (const std::unique_ptr<NURBS>& owned : curves)
     {
         bool estSelectionnee = (owned.get() == scene.selected());
         dessinerCourbe(*owned, estSelectionnee);
@@ -413,7 +402,6 @@ void mouse_button_callback(GLFWwindow* window, int button, int action, int mods)
     double xpos, ypos;
     glfwGetCursorPos(window, &xpos, &ypos);
 
-    // Clic gauche : selectionner/deplacer un point existant, sinon en ajouter un
     if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS)
     {
         int i = trouverPoint(*curve, xpos, ypos);
@@ -429,13 +417,11 @@ void mouse_button_callback(GLFWwindow* window, int button, int action, int mods)
         pointsChanged(*curve);
     }
 
-    // On relache le clic gauche : on arrete de deplacer le point
     if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_RELEASE)
     {
         draggedPoint = -1;
     }
 
-    // Clic droit : supprimer le point sous la souris
     if (button == GLFW_MOUSE_BUTTON_RIGHT && action == GLFW_PRESS)
     {
         int i = trouverPoint(*curve, xpos, ypos);
@@ -454,12 +440,10 @@ void cursor_position_callback(GLFWwindow* window, double xpos, double ypos)
     if (curve == nullptr) return;
     if (draggedPoint < 0 || draggedPoint >= (int)curve->pts.size()) return;
 
-    // On ne change que x et y : le poids w du point est conserve
     curve->pts[draggedPoint].x = xpos;
     curve->pts[draggedPoint].y = ypos;
 }
 
-// Q5 : la molette change le poids w du point selectionne
 void scroll_callback(GLFWwindow* window, double xoffset, double yoffset)
 {
     NURBS* curve = active();
@@ -470,128 +454,15 @@ void scroll_callback(GLFWwindow* window, double xoffset, double yoffset)
 
     if (yoffset > 0)
     {
-        point.w = point.w * 1.1;   // poids plus grand : la courbe s'approche du point
+        point.w = point.w * 1.1;
     }
-    if (action == GLFW_PRESS && key == GLFW_KEY_8)
-    {
-        generer8CubiquesC2();
-        return;
-    }
-    if (!courbe_active) return;
-    if (action == GLFW_PRESS)
     else
     {
-        point.w = point.w / 1.1;   // poids plus petit : la courbe s'eloigne du point
+        point.w = point.w / 1.1;
     }
-    if (action == GLFW_PRESS || action == GLFW_REPEAT)
-    {
-        if (key == GLFW_KEY_RIGHT && t_visuel < 1.0) t_visuel += 0.01;
-        if (key == GLFW_KEY_LEFT && t_visuel > 0.0)  t_visuel -= 0.01;
-        if (key == GLFW_KEY_UP || key == GLFW_KEY_KP_ADD || key == GLFW_KEY_EQUAL) courbe_active->curve.k += 5;
-        if ((key == GLFW_KEY_DOWN || key == GLFW_KEY_KP_SUBTRACT || key == GLFW_KEY_MINUS) && courbe_active->curve.k > 5) courbe_active->curve.k -= 5;
-
-        if (key == GLFW_KEY_L && action == GLFW_PRESS)
-        {
-            courbe_active->curve.close((courbe_active->curve.c + 1) % 4);
-        }
-        if (key == GLFW_KEY_O && action == GLFW_PRESS)
-        {
-            courbe_active->curve.fill = !courbe_active->curve.fill;
-        }
-        if (key == GLFW_KEY_J && action == GLFW_PRESS)
-        {
-            if (courbe_active->previous != nullptr)
-            {
-                int nextNiveau = (courbe_active->curve.raccord + 1) % 4;
-                courbe_active->curve.raccorder_sur(courbe_active->previous->curve, nextNiveau);
-                std::cout << "Raccord avec courbe precedente : "
-                          << (nextNiveau == 0 ? "Aucun" : "C" + std::to_string(nextNiveau - 1)) << std::endl;
-            }
-            else
-            {
-                std::cout << "Aucune courbe precedente sur laquelle se raccorder." << std::endl;
-            }
-        }
-
-        // Translation
-        if (key == GLFW_KEY_W) courbe_active->curve.transformation(Matrice::translation(0, -5));
-        if (key == GLFW_KEY_S) courbe_active->curve.transformation(Matrice::translation(0, 5));
-        if (key == GLFW_KEY_A) courbe_active->curve.transformation(Matrice::translation(-5, 0));
-        if (key == GLFW_KEY_D) courbe_active->curve.transformation(Matrice::translation(5, 0));
-        // Rotation
-        if (key == GLFW_KEY_Q || key == GLFW_KEY_E)
-        {
-            double angle = (key == GLFW_KEY_Q) ? -0.05 : 0.05;
-            Point c = courbe_active->curve.find_Center();
-            courbe_active->curve.transformation(
-                Matrice::translation(c.x, c.y)
-                .multiplier(Matrice::rotation(angle))
-                .multiplier(Matrice::translation(-c.x, -c.y))
-            );
-        }
-        // Homothétie (Scale)
-        if (key == GLFW_KEY_R || key == GLFW_KEY_F)
-        {
-            double s = (key == GLFW_KEY_R) ? 1.05 : 0.95;
-            Point c = courbe_active->curve.find_Center();
-            courbe_active->curve.transformation(
-                Matrice::translation(c.x, c.y)
-                .multiplier(Matrice::scale(s, s))
-                .multiplier(Matrice::translation(-c.x, -c.y))
-            );
-        }
-        // Cisaillement (Shear)
-        if (key == GLFW_KEY_T || key == GLFW_KEY_G)
-        {
-            double sh = (key == GLFW_KEY_T) ? 0.05 : -0.05;
-            Point c = courbe_active->curve.find_Center();
-            courbe_active->curve.transformation(
-                Matrice::translation(c.x, c.y)
-                .multiplier(Matrice::shear(sh, 0.0))
-                .multiplier(Matrice::translation(-c.x, -c.y))
-            );
-        }
-        if (key == GLFW_KEY_C && action == GLFW_PRESS)
-        {
-            courbe_active->curve.points.clear();
-            draggedPoint = -1;
-        }
-        if (key == GLFW_KEY_M && action == GLFW_PRESS)
-        {
-            courbe_active->curve.pascal = !courbe_active->curve.pascal;
-            std::cout << "Methode active : " << (courbe_active->curve.pascal ? "Pascal (Directe)" : "De Casteljau") << std::endl;
-        }
-        if (key == GLFW_KEY_B && action == GLFW_PRESS)
-        {
-            courbe_active->curve.points.clear();
-            for (int i = 0; i < 65; ++i)
-            {
-                double xpos = std::rand() % (width * 2) - width / 2;
-                double ypos = std::rand() % (height * 2) - height / 2;
-                courbe_active->curve.points.push_back({ xpos, ypos });
-            }
-
-            auto t1 = std::chrono::high_resolution_clock::now();
-            for (int i = 0; i < (int)courbe_active->curve.k; ++i)
-            {
-                double t = (double)i / courbe_active->curve.k;
-                courbe_active->curve.de_casteljau(t);
-            }
-            auto DureeCasteljau = std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::high_resolution_clock::now() - t1).count();
-
-            auto t2 = std::chrono::high_resolution_clock::now();
-            for (int i = 0; i < (int)courbe_active->curve.k; ++i)
-            {
-                double t = (double)i / courbe_active->curve.k;
-                courbe_active->curve.bezier_pascal(t);
-            }
-            auto DureePascal = std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::high_resolution_clock::now() - t2).count();
-
-            std::cout << "Casteljau : " << DureeCasteljau << ", Pascal : " << DureePascal << std::endl;
 
     std::cout << "Poids du point " << selectedPoint << " : " << point.w;
 
-    // Bezier de 3 points : le poids du point du milieu donne le type de conique
     bool estArcDeConique = (activeBezier() != nullptr && curve->pts.size() == 3 && selectedPoint == 1);
     if (estArcDeConique)
     {
@@ -604,8 +475,6 @@ void scroll_callback(GLFWwindow* window, double xoffset, double yoffset)
 // CLAVIER
 // =====================================================================
 
-// Applique la matrice m autour du centre de gravite des points de controle :
-// on ramene le centre a l'origine, on applique m, puis on remet le centre en place.
 void transformerAutourDuCentre(Bezier& b, const Matrice& m)
 {
     Vec2 c = b.find_Center();
@@ -615,19 +484,16 @@ void transformerAutourDuCentre(Bezier& b, const Matrice& m)
     b.transformation(retour.multiplier(m).multiplier(versOrigine));
 }
 
-// Q7 : parabole (F3) ou hyperbole (F4) = Bezier de degre 2 avec un poids w au milieu
 void creerArcDeConique(GLFWwindow* window, double w)
 {
     Bezier& arc = nouvelleBezier();
     makeConicArc(arc, Vec2(200, 500), Vec2(400, 100), Vec2(600, 500), w);
 
-    selectedPoint = 1; // le point du milieu : la molette change son poids
+    selectedPoint = 1;
     printSelection(window);
     std::cout << "Poids du point du milieu : " << w << " -> " << conicName(w) << std::endl;
 }
 
-// Touches qui gerent la liste de courbes (Scene) et les coniques.
-// Renvoie true si la touche a ete traitee.
 bool gererListeDeCourbes(GLFWwindow* window, int key)
 {
     if (key == GLFW_KEY_N)
@@ -637,6 +503,11 @@ bool gererListeDeCourbes(GLFWwindow* window, int key)
     else if (key == GLFW_KEY_J)
     {
         nouvelleBSpline();
+    }
+    else if (key == GLFW_KEY_8)
+    {
+        generer8CubiquesC2(window);
+        return true;
     }
     else if (key == GLFW_KEY_PAGE_UP)
     {
@@ -663,24 +534,23 @@ bool gererListeDeCourbes(GLFWwindow* window, int key)
     }
     else if (key == GLFW_KEY_F3)
     {
-        creerArcDeConique(window, 1.0);   // parabole
+        creerArcDeConique(window, 1.0);
         return true;
     }
     else if (key == GLFW_KEY_F4)
     {
-        creerArcDeConique(window, 3.0);   // hyperbole
+        creerArcDeConique(window, 3.0);
         return true;
     }
     else
     {
-        return false;   // touche non geree ici
+        return false;
     }
 
     printSelection(window);
     return true;
 }
 
-// Q2 (Partie 1) : comparaison des temps de calcul De Casteljau / Pascal sur 65 points
 void benchmark(Bezier& b)
 {
     b.pts.clear();
@@ -712,7 +582,6 @@ void benchmark(Bezier& b)
     std::cout << "Casteljau : " << DureeCasteljau << ", Pascal : " << DureePascal << std::endl;
 }
 
-// Q8 (Partie 1) : duplique le point sous la souris (multiplicite d'un point)
 void dupliquerPoint(GLFWwindow* window, Bezier& b)
 {
     double xpos, ypos;
@@ -726,7 +595,6 @@ void dupliquerPoint(GLFWwindow* window, Bezier& b)
     std::cout << "Point duplique (nouveau degre : " << b.degree << ")" << std::endl;
 }
 
-// Touches propres aux Bezier (appelees seulement si la courbe selectionnee est une Bezier)
 void gererBezier(GLFWwindow* window, Bezier& b, int key, int action)
 {
     // Squelette de De Casteljau : t
@@ -742,10 +610,6 @@ void gererBezier(GLFWwindow* window, Bezier& b, int key, int action)
     {
         if (b.k > 5) b.k -= 5;
     }
-
-    // Fermeture et remplissage
-    if (key == GLFW_KEY_L) b.close((b.c + 1) % 4);
-    if (key == GLFW_KEY_O) b.fill = !b.fill;
 
     // Translation
     if (key == GLFW_KEY_W) b.transformation(Matrice::translation(0, -5));
@@ -765,20 +629,41 @@ void gererBezier(GLFWwindow* window, Bezier& b, int key, int action)
     if (key == GLFW_KEY_T) transformerAutourDuCentre(b, Matrice::shear(0.05, 0.0));
     if (key == GLFW_KEY_G) transformerAutourDuCentre(b, Matrice::shear(-0.05, 0.0));
 
-    // Les touches suivantes ne doivent agir qu'une fois par appui (pas en repetition)
+    // Actions ponctuelles (un seul declenchement par appui)
     if (action != GLFW_PRESS) return;
+
+    if (key == GLFW_KEY_L) b.close((b.c + 1) % 4);
+    if (key == GLFW_KEY_O) b.fill = !b.fill;
+
+    if (key == GLFW_KEY_K)
+    {
+        const Bezier* prevBezier = nullptr;
+        for (const std::unique_ptr<NURBS>& owned : scene.curves())
+        {
+            if (owned.get() == &b)
+            {
+                break;
+            }
+            prevBezier = dynamic_cast<const Bezier*>(owned.get());
+        }
+
+        if (prevBezier != nullptr)
+        {
+            int nextNiveau = (b.raccord + 1) % 4;
+            b.raccorder_sur(*prevBezier, nextNiveau);
+            std::cout << "Raccord avec courbe precedente : "
+                      << (nextNiveau == 0 ? "Aucun" : "C" + std::to_string(nextNiveau - 1)) << std::endl;
+        }
+        else
+        {
+            std::cout << "Aucune courbe de Bezier precedente sur laquelle se raccorder." << std::endl;
+        }
+    }
 
     if (key == GLFW_KEY_M)
     {
         b.pascal = !b.pascal;
-        if (b.pascal)
-        {
-            std::cout << "Methode active : Pascal (Directe)" << std::endl;
-        }
-        else
-        {
-            std::cout << "Methode active : De Casteljau" << std::endl;
-        }
+        std::cout << "Methode active : " << (b.pascal ? "Pascal (Directe)" : "De Casteljau") << std::endl;
     }
     if (key == GLFW_KEY_B) benchmark(b);
     if (key == GLFW_KEY_P) dupliquerPoint(window, b);
@@ -786,7 +671,6 @@ void gererBezier(GLFWwindow* window, Bezier& b, int key, int action)
 
 void key_callback(GLFWwindow* window, int key, int scancode, int action, int mods)
 {
-    // 1. Liste de courbes et coniques (un appui = une action)
     if (action == GLFW_PRESS)
     {
         bool traitee = gererListeDeCourbes(window, key);
@@ -798,7 +682,6 @@ void key_callback(GLFWwindow* window, int key, int scancode, int action, int mod
     NURBS* curve = active();
     if (curve == nullptr) return;
 
-    // 2. Touches communes a toutes les courbes
     if (key == GLFW_KEY_C)
     {
         curve->pts.clear();
@@ -807,7 +690,6 @@ void key_callback(GLFWwindow* window, int key, int scancode, int action, int mod
         return;
     }
 
-    // 3. Touches propres aux Bezier
     Bezier* bezier = activeBezier();
     if (bezier != nullptr)
     {
@@ -840,7 +722,6 @@ int main()
 
     glClearColor(0.1f, 0.1f, 0.1f, 1.0f);
 
-    add_curves(Bezier());
     // Transparence du remplissage (glColor4f avec alpha 0.3)
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
@@ -870,9 +751,8 @@ int main()
     std::cout << "Touches T/G       : Cisaillement" << '\n';
     std::cout << "Touche L          : Fermer la courbe (Ouvert / C0 / C1 / C2)" << '\n';
     std::cout << "Touche O          : Activer / Desactiver le remplissage (Scanline)" << '\n';
-    std::cout << "Touche J          : Raccorder a la courbe precedente (Aucun / C0 / C1 / C2)" << '\n';
+    std::cout << "Touche K          : Raccorder a la Bezier precedente (Aucun / C0 / C1 / C2)" << '\n';
     std::cout << "Touche 8          : Generer 8 cubiques raccordees C2 (test controle local)" << std::endl;
-    std::cout << "Touche O          : Activer / Desactiver le remplissage (Scanline)" << std::endl;
     printSelection(window);
 
     while (!glfwWindowShouldClose(window))
