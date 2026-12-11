@@ -1,0 +1,13 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="17.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <CustomBuild Include="C:\Users\jedil\Downloads\MathOpenGL\MathOpenGL-4ARVJV\build-test\CMakeFiles\2aa9d17ea2d6f28e86420e1b61bce0a0\RUN_TESTS_force.rule">
+      <Filter>CMake Rules</Filter>
+    </CustomBuild>
+  </ItemGroup>
+  <ItemGroup>
+    <Filter Include="CMake Rules">
+      <UniqueIdentifier>{CBD6D8F7-027E-3089-8C3B-24564025723F}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+</Project>
