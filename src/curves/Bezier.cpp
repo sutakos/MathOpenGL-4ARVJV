@@ -180,3 +180,24 @@ std::vector<Vec2> Bezier::discretize() const
 	}
 	return poly;
 }
+void Bezier::raccorder_sur(const Bezier& prev, int niveau)
+{
+	
+	raccord = niveau;
+	if (niveau <= 0) return;
+	int n = (int)prev.pts.size() - 1;
+	if (niveau >= 1 && n >= 0 && pts.size() >= 1)
+	{
+		pts[0] = prev.pts[n];
+	}
+	if (niveau >= 2 && n >= 1 && pts.size() >= 2)
+	{
+		pts[1].x = 2.0*(prev.pts[n]).x - prev.pts[n-1].x;
+		pts[1].y = 2.0*(prev.pts[n]).y - prev.pts[n-1].y;
+	}
+	if (niveau >= 3 && n >= 2 && pts.size() >= 3)
+	{
+		pts[2].x = prev.pts[n-2].x - 4.0*prev.pts[n-1].x + 4.0*prev.pts[n].x;
+		pts[2].y = prev.pts[n-2].y - 4.0*prev.pts[n-1].y + 4.0*prev.pts[n].y;
+	}
+}

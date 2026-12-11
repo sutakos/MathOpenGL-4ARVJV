@@ -11,16 +11,26 @@
 class Bezier : public NURBS
 {
 public:
-    int k = 50;                // Resolution (nombre de segments)
-    bool closed = false;       // Fermeture (Point 9)
-    bool pascal = false;       // false = De Casteljau, true = formule directe (Pascal)
-	int c = 0;                 // Niveau de fermeture : 0 ouvert, 1 C0, 2 C1, 3 C2
-	bool fill = false;
+    std::vector<Point> pts; // Points de contrôle (P0 ... Pn)
+    int k = 50;                // Résolution (nombre de segments)
+    bool closed = false;       // Servira pour la fermeture (Point 9)
+    bool pascal = false;
+	  int c = 0;
+	  int raccord = 0;
+	  bool fill = false;
 
     // A appeler des que le NOMBRE de points change (ajout, suppression,
     // duplication) : met a jour le degre et le vecteur nodal de Bezier.
     void resetKnots() override;
 
+    std::vector<double> ligne_pascal(int n) const;
+    Point bezier_pascal(double t) const;
+    
+    Point find_Center() const;
+    void transformation(const Matrice& mat);
+	  void close(int niveau);
+	  std::vector<Point> discretize() const;
+	  void raccorder_sur(const Bezier& prev, int niveau);
     // C(t) pour t dans [0,1], par De Casteljau ou Pascal selon "pascal".
     // Rationnelle si des poids w != 1 sont utilises.
     Vec2 evaluate(double t) const override;
