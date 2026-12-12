@@ -274,6 +274,32 @@ void generer8CubiquesC2(GLFWwindow* window)
     std::cout << "8 courbes cubiques raccordees C2 generees (courbe 1 active)." << std::endl;
 }
 
+void genererComparaisonBSplines(GLFWwindow* window)
+{
+    retirerCourbeVide();
+    const std::vector<Vec2> controls = {
+        Vec2(90, 430), Vec2(190, 130), Vec2(300, 500),
+        Vec2(430, 120), Vec2(560, 470), Vec2(710, 210)
+    };
+
+    BSpline& uniform = scene.addBSpline();
+    uniform.degree = 3;
+    uniform.clamped = true;
+    uniform.pts = controls;
+    uniform.resetKnots();
+
+    BSpline& nonUniform = scene.addBSpline();
+    nonUniform.degree = 3;
+    nonUniform.clamped = true;
+    nonUniform.pts = controls;
+    nonUniform.resetKnots();
+    nonUniform.setKnots({0, 0, 0, 0, 0.2, 0.8, 1, 1, 1, 1});
+
+    deselectionnerPoints();
+    printSelection(window);
+    std::cout << "Comparaison creee : deux cubiques avec les memes points; uniforme puis non-uniforme." << std::endl;
+}
+
 void dessinerCourbe(const NURBS& curve, bool estSelectionnee)
 {
     if (curve.pts.empty()) return;
@@ -333,7 +359,11 @@ void dessinerCourbe(const NURBS& curve, bool estSelectionnee)
                 glColor3f(0.9f, 0.4f, 0.9f);
             }
             glLineWidth(2.0f);
-            dessinerLigne(curve.sample(bsplineSteps));
+            const BSpline* spline = dynamic_cast<const BSpline*>(&curve);
+            if (spline != nullptr)
+                dessinerLigne(spline->sampleCached(bsplineSteps));
+            else
+                dessinerLigne(curve.sample(bsplineSteps));
             glLineWidth(1.0f);
         }
     }
@@ -441,8 +471,13 @@ void cursor_position_callback(GLFWwindow* window, double xpos, double ypos)
     if (curve == nullptr) return;
     if (draggedPoint < 0 || draggedPoint >= (int)curve->pts.size()) return;
 
-    curve->pts[draggedPoint].x = xpos;
-    curve->pts[draggedPoint].y = ypos;
+    BSpline* spline = dynamic_cast<BSpline*>(curve);
+    if (spline != nullptr) {
+        spline->moveControlPoint(static_cast<size_t>(draggedPoint), xpos, ypos, bsplineSteps);
+    } else {
+        curve->pts[draggedPoint].x = xpos;
+        curve->pts[draggedPoint].y = ypos;
+    }
 }
 
 void scroll_callback(GLFWwindow* window, double xoffset, double yoffset)
@@ -461,6 +496,9 @@ void scroll_callback(GLFWwindow* window, double xoffset, double yoffset)
     {
         point.w = point.w / 1.1;
     }
+
+    BSpline* spline = dynamic_cast<BSpline*>(curve);
+    if (spline != nullptr) spline->invalidateSampleCache();
 
     std::cout << "Poids du point " << selectedPoint << " : " << point.w;
 
@@ -508,6 +546,11 @@ bool gererListeDeCourbes(GLFWwindow* window, int key)
     else if (key == GLFW_KEY_8)
     {
         generer8CubiquesC2(window);
+        return true;
+    }
+    else if (key == GLFW_KEY_9)
+    {
+        genererComparaisonBSplines(window);
         return true;
     }
     else if (key == GLFW_KEY_PAGE_UP)
@@ -704,6 +747,14 @@ bool gererBSpline(BSpline& spline, int key)
         }
         return true;
     }
+    if (key == GLFW_KEY_I) {
+        if (selectedPoint < 0 || !spline.interpolateControlPoint(static_cast<size_t>(selectedPoint))) {
+            std::cout << "Selectionnez un point interpolable (I); son parametre associe peut etre bloque par les noeuds repetes." << std::endl;
+        } else {
+            std::cout << "La B-Spline passe maintenant par le point choisi (I)." << std::endl;
+        }
+        return true;
+    }
     return false;
 }
 
@@ -783,6 +834,8 @@ int main()
     std::cout << "Touches [ / ]     : Diminuer / augmenter le degre" << '\n';
     std::cout << "Touche E          : Basculer noeuds uniformes / extremites interpolees" << '\n';
     std::cout << "Touche U          : Saisir un vecteur nodal (console)" << '\n';
+    std::cout << "Touche I          : Faire passer la courbe par le point selectionne" << '\n';
+    std::cout << "Touche 9          : Comparer deux B-Splines cubiques uniformes / non-uniformes" << '\n';
     std::cout << "F1 / F2           : Cercle / Ellipse (NURBS)" << '\n';
     std::cout << "F3 / F4           : Parabole / Hyperbole (Bezier rationnelle de degre 2)" << '\n';
     std::cout << "--- BEZIER ---" << '\n';

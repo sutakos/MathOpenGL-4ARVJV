@@ -1,4 +1,5 @@
 #pragma once
+#include <cmath>
 #include <vector>
 #include "math/Vec2.h"
 
@@ -24,8 +25,12 @@ public:
     virtual void resetKnots() = 0;
 
     bool isValid() const {
-        return degree >= 1 && (int)pts.size() > degree &&
-               knots.size() == pts.size() + degree + 1;
+        if (degree < 1 || static_cast<int>(pts.size()) <= degree ||
+            knots.size() != pts.size() + static_cast<size_t>(degree) + 1) return false;
+        for (size_t i = 0; i < knots.size(); ++i) {
+            if (!std::isfinite(knots[i]) || (i > 0 && knots[i] < knots[i - 1])) return false;
+        }
+        return knots[static_cast<size_t>(degree)] < knots[pts.size()];
     }
 
 protected:

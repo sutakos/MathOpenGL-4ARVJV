@@ -1,4 +1,5 @@
 #include "curves/NURBS.h"
+#include <cmath>
 
 double NURBS::basis(int i, int p, double t) const {
     if (p == 0)
@@ -18,7 +19,7 @@ Vec2 NURBS::evaluate(double t) const {
 
     // Cas particulier : t = dernier nœud du domaine (intervalle semi-ouvert)
     double tt = t;
-    if (tt >= tMax()) tt = tMax() - 1e-12;
+    if (tt >= tMax()) tt = std::nextafter(tMax(), tMin());
 
     double sx = 0, sy = 0, sw = 0;
     for (size_t i = 0; i < pts.size(); ++i) {
@@ -33,7 +34,7 @@ Vec2 NURBS::evaluate(double t) const {
 
 std::vector<Vec2> NURBS::sample(int steps) const {
     std::vector<Vec2> out;
-    if (!isValid()) return out;
+    if (!isValid() || steps <= 0) return out;
     for (int s = 0; s <= steps; ++s) {
         double t = tMin() + (tMax() - tMin()) * s / steps;
         out.push_back(evaluate(t));
