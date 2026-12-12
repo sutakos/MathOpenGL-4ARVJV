@@ -1,4 +1,5 @@
 #include "curves/BSpline.h"
+#include <cmath>
 
 void BSpline::resetKnots() {
     int n = (int)pts.size() - 1;
@@ -15,4 +16,22 @@ void BSpline::resetKnots() {
             else                  knots[i] = i - degree;
         }
     }
+}
+
+bool BSpline::setKnots(const std::vector<double>& k) {
+    if (degree < 1 || pts.size() <= static_cast<size_t>(degree) ||
+        k.size() != pts.size() + static_cast<size_t>(degree) + 1) return false;
+    for (size_t i = 0; i < k.size(); ++i) {
+        if (!std::isfinite(k[i]) || (i > 0 && k[i] < k[i - 1])) return false;
+    }
+    if (!(k[static_cast<size_t>(degree)] < k[pts.size()])) return false;
+    knots = k;
+    return true;
+}
+
+bool BSpline::setDegree(int p) {
+    if (p < 1 || (!pts.empty() && pts.size() <= static_cast<size_t>(p))) return false;
+    degree = p;
+    resetKnots();
+    return true;
 }

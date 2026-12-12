@@ -7,6 +7,7 @@
 #include <cstdlib>
 #include <cmath>
 #include <algorithm>
+#include <sstream>
 #include "app/Scene.h"
 #include "curves/Bezier.h"
 #include "curves/BSpline.h"
@@ -669,6 +670,43 @@ void gererBezier(GLFWwindow* window, Bezier& b, int key, int action)
     if (key == GLFW_KEY_P) dupliquerPoint(window, b);
 }
 
+bool gererBSpline(BSpline& spline, int key)
+{
+    if (key == GLFW_KEY_LEFT_BRACKET || key == GLFW_KEY_RIGHT_BRACKET) {
+        const int nextDegree = spline.degree + (key == GLFW_KEY_RIGHT_BRACKET ? 1 : -1);
+        if (spline.setDegree(nextDegree))
+            std::cout << "Degre B-Spline : " << spline.degree << std::endl;
+        else
+            std::cout << "Degre refuse : il faut au moins p+1 points de controle." << std::endl;
+        return true;
+    }
+
+    if (key == GLFW_KEY_E) {
+        spline.clamped = !spline.clamped;
+        spline.resetKnots();
+        std::cout << "Nœuds " << (spline.clamped ? "clampes (extremites interpolees)" : "uniformes") << std::endl;
+        return true;
+    }
+
+    if (key == GLFW_KEY_U) {
+        std::cout << "Entrez les noeuds separes par des espaces (" 
+                  << spline.pts.size() + static_cast<size_t>(spline.degree) + 1 << " valeurs requises): " << std::flush;
+        std::string line;
+        if (!std::getline(std::cin >> std::ws, line)) return true;
+        std::istringstream input(line);
+        std::vector<double> knots;
+        double value;
+        while (input >> value) knots.push_back(value);
+        if (spline.setKnots(knots)) {
+            std::cout << "Vecteur nodal applique." << std::endl;
+        } else {
+            std::cout << "Vecteur invalide: taille incorrecte, valeurs non croissantes ou domaine vide." << std::endl;
+        }
+        return true;
+    }
+    return false;
+}
+
 void key_callback(GLFWwindow* window, int key, int scancode, int action, int mods)
 {
     if (action == GLFW_PRESS)
@@ -694,7 +732,11 @@ void key_callback(GLFWwindow* window, int key, int scancode, int action, int mod
     if (bezier != nullptr)
     {
         gererBezier(window, *bezier, key, action);
+        return;
     }
+
+    BSpline* spline = dynamic_cast<BSpline*>(curve);
+    if (spline != nullptr && action == GLFW_PRESS) gererBSpline(*spline, key);
 }
 
 // =====================================================================
@@ -737,6 +779,10 @@ int main()
     std::cout << "Page UP / DOWN    : Courbe suivante / precedente" << '\n';
     std::cout << "Touche Suppr      : Supprimer la courbe actuelle" << '\n';
     std::cout << "Touche C          : Effacer les points de la courbe" << '\n';
+    std::cout << "--- B-SPLINE ---" << '\n';
+    std::cout << "Touches [ / ]     : Diminuer / augmenter le degre" << '\n';
+    std::cout << "Touche E          : Basculer noeuds uniformes / extremites interpolees" << '\n';
+    std::cout << "Touche U          : Saisir un vecteur nodal (console)" << '\n';
     std::cout << "F1 / F2           : Cercle / Ellipse (NURBS)" << '\n';
     std::cout << "F3 / F4           : Parabole / Hyperbole (Bezier rationnelle de degre 2)" << '\n';
     std::cout << "--- BEZIER ---" << '\n';
