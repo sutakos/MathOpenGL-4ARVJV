@@ -583,12 +583,12 @@ bool gererListeDeCourbes(GLFWwindow* window, int key)
         genererComparaisonBSplines(window);
         return true;
     }
-    else if (key == GLFW_KEY_PAGE_UP)
+    else if (key == GLFW_KEY_2)
     {
         scene.selectNext();
         deselectionnerPoints();
     }
-    else if (key == GLFW_KEY_PAGE_DOWN)
+    else if (key == GLFW_KEY_1)
     {
         scene.selectPrevious();
         deselectionnerPoints();
