@@ -19,11 +19,14 @@
 
 Scene scene;                   // Toutes les courbes (Bezier, BSpline) + la courbe selectionnee
 double t_visuel = 0.5;         // Le 't' du squelette de De Casteljau
-int draggedPoint = -1;         // Index du point en train d'etre deplace (-1 = aucun)
 int selectedPoint = -1;        // Index du dernier point clique (-1 = aucun) : la molette change son poids
+std::vector<int> selectedPoints; // Points selectionnes (Maj+clic pour selection multiple)
+std::vector<Vec2> dragStartPoints;
+double dragStartX = 0.0, dragStartY = 0.0;
+bool draggingPoints = false;
 int bsplineSteps = 100;        // Nombre de segments pour dessiner une BSpline
 
-int width = 800, height = 600;
+int width = 1920, height = 1080;
 
 // =====================================================================
 // COURBE SELECTIONNEE
@@ -46,8 +49,10 @@ void pointsChanged(NURBS& curve)
 
 void deselectionnerPoints()
 {
-    draggedPoint = -1;
     selectedPoint = -1;
+    selectedPoints.clear();
+    dragStartPoints.clear();
+    draggingPoints = false;
 }
 
 void retirerCourbeVide()
@@ -386,13 +391,15 @@ void dessinerCourbe(const NURBS& curve, bool estSelectionnee)
         dessinerPoints(curve.pts, 6.0f);
     }
 
-    // 5. Point selectionne (poids ajustable a la molette) en magenta
-    if (estSelectionnee && selectedPoint >= 0 && selectedPoint < (int)curve.pts.size())
+    // Points selectionnes en magenta (la molette agit sur le dernier clique)
+    if (estSelectionnee)
     {
-        std::vector<Vec2> pointSelectionne;
-        pointSelectionne.push_back(curve.pts[selectedPoint]);
+        std::vector<Vec2> pointsSelectionnes;
+        for (int index : selectedPoints)
+            if (index >= 0 && index < static_cast<int>(curve.pts.size()))
+                pointsSelectionnes.push_back(curve.pts[static_cast<size_t>(index)]);
         glColor3f(1.0f, 0.0f, 1.0f);
-        dessinerPoints(pointSelectionne, 14.0f);
+        dessinerPoints(pointsSelectionnes, 14.0f);
     }
 }
 
@@ -438,19 +445,37 @@ void mouse_button_callback(GLFWwindow* window, int button, int action, int mods)
         int i = trouverPoint(*curve, xpos, ypos);
         if (i != -1)
         {
-            draggedPoint = i;
             selectedPoint = i;
+            const bool addOrToggle = (mods & GLFW_MOD_SHIFT) != 0;
+            auto selected = std::find(selectedPoints.begin(), selectedPoints.end(), i);
+            if (addOrToggle) {
+                if (selected == selectedPoints.end()) selectedPoints.push_back(i);
+                else if (selectedPoints.size() > 1) selectedPoints.erase(selected);
+            } else if (selected == selectedPoints.end()) {
+                selectedPoints.assign(1, i);
+            }
+            if (selectedPoints.empty()) selectedPoints.push_back(i);
+
+            draggingPoints = true;
+            dragStartX = xpos;
+            dragStartY = ypos;
+            dragStartPoints.clear();
+            for (int index : selectedPoints)
+                dragStartPoints.push_back(curve->pts[static_cast<size_t>(index)]);
             return;
         }
 
+        selectedPoints.clear();
         curve->pts.push_back(Vec2(xpos, ypos));
         selectedPoint = (int)curve->pts.size() - 1;
+        selectedPoints.push_back(selectedPoint);
         pointsChanged(*curve);
     }
 
     if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_RELEASE)
     {
-        draggedPoint = -1;
+        draggingPoints = false;
+        dragStartPoints.clear();
     }
 
     if (button == GLFW_MOUSE_BUTTON_RIGHT && action == GLFW_PRESS)
@@ -469,14 +494,19 @@ void cursor_position_callback(GLFWwindow* window, double xpos, double ypos)
 {
     NURBS* curve = active();
     if (curve == nullptr) return;
-    if (draggedPoint < 0 || draggedPoint >= (int)curve->pts.size()) return;
-
+    if (!draggingPoints || dragStartPoints.size() != selectedPoints.size()) return;
+    const double dx = xpos - dragStartX, dy = ypos - dragStartY;
     BSpline* spline = dynamic_cast<BSpline*>(curve);
-    if (spline != nullptr) {
-        spline->moveControlPoint(static_cast<size_t>(draggedPoint), xpos, ypos, bsplineSteps);
-    } else {
-        curve->pts[draggedPoint].x = xpos;
-        curve->pts[draggedPoint].y = ypos;
+    for (size_t j = 0; j < selectedPoints.size(); ++j) {
+        const int index = selectedPoints[j];
+        if (index < 0 || index >= static_cast<int>(curve->pts.size())) continue;
+        const Vec2& start = dragStartPoints[j];
+        if (spline != nullptr)
+            spline->moveControlPoint(static_cast<size_t>(index), start.x + dx, start.y + dy, bsplineSteps);
+        else {
+            curve->pts[static_cast<size_t>(index)].x = start.x + dx;
+            curve->pts[static_cast<size_t>(index)].y = start.y + dy;
+        }
     }
 }
 
@@ -823,6 +853,7 @@ int main()
 
     std::cout << "--- COMMANDES ---" << '\n';
     std::cout << "Clic Gauche       : Ajouter / Deplacer / Selectionner un point" << '\n';
+    std::cout << "Maj + clic gauche : Ajouter/retirer un point de la selection multiple" << '\n';
     std::cout << "Clic Droit        : Supprimer un point" << '\n';
     std::cout << "Molette           : Poids w du point selectionne (magenta)" << '\n';
     std::cout << "Touche N          : Nouvelle courbe de Bezier" << '\n';
